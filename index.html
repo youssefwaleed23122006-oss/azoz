@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سوبر ماركت عزوز - ديمو</title>
+<style>
+body{margin:0;background:#0b0b0b;color:#fff;font-family:Tahoma,sans-serif;font-size:17px}
+.stripe{height:14px;background:repeating-linear-gradient(-45deg,#ffd400 0 22px,#0b0b0b 22px 44px)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px}
+h1{margin:0;font-size:24px;background:#ffd400;color:#000;border-radius:14px;padding:4px 18px;transform:rotate(-2deg)}
+main{padding:0 14px 40px}
+button,input,select{font:inherit;border-radius:12px;padding:10px 14px;border:2px solid #ffd400;background:#151515;color:#fff}
+button{cursor:pointer}button.on,.y{background:#ffd400;color:#000;font-weight:bold}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.wrap{overflow-x:auto;background:#151515;border-radius:16px;padding:6px 14px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}td,th{text-align:start;padding:10px;border-bottom:1px solid #333}th{color:#ffd400}
+.card{flex:1 1 200px;border-radius:20px;padding:16px}.card b{display:block;font-size:40px}
+.wm{position:fixed;inset:0;pointer-events:none;overflow:hidden;display:flex;flex-wrap:wrap;gap:110px;justify-content:center;align-content:center;opacity:.11;color:#ffd400;font-size:28px;font-weight:bold}
+.wm span{transform:rotate(-25deg)}
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<header><h1>سوبر ماركت عزوز</h1><nav class="row" id="nav" style="margin:0"></nav><small>نسخة تجريبية، كل الأرقام وهمية</small></header>
+<main id="app"></main>
+<div class="wm" id="wm" aria-hidden="true"></div>
+<script>
+const KEY='azzouz-demo';
+const seed=()=>({products:[['شيبسي',8,10,60],['تايجر',4,5,8],['جاكوار',4,5,70],['بيج شيبس',8,10,50],['بيبسي كانز',12,15,48],['بيبسي 1 لتر',18,22,36],['فيروز كانز',13,16,48],['هوهوز',4,5,90],['أوريو',4,5,90],['مياه 1.5 لتر',6,8,100],['أرز 1 كجم',30,36,50],['سكر 1 كجم',30,35,6]].map(([name,cost,price,stock])=>({name,cost,price,stock})),sales:[],buys:[]});
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+db=db||seed();
+let tab='البيع',cart={};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const table=(h,rows)=>`<div class="wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const options=()=>db.products.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('');
+const total=()=>Object.entries(cart).reduce((t,[i,q])=>t+db.products[i].price*q,0);
+const views={
+'البيع':()=>`<div class="row">${db.products.map((p,i)=>`<button onclick="add(${i},1)">${esc(p.name)}<br>${p.price} ج</button>`).join('')}</div>
+${table(['الصنف','السعر','الكمية','الإجمالي'],Object.entries(cart).map(([i,q])=>[esc(db.products[i].name),db.products[i].price,`<button onclick="add(${i},-1)">−</button> ${q} <button onclick="add(${i},1)">+</button>`,db.products[i].price*q]))}
+<div class="row"><div class="card y">المطلوب<b>${total()} ج</b></div></div>
+<div class="row"><input id="paid" type="number" min="0" placeholder="المدفوع"><button class="y" onclick="pay()">ادفع</button></div>`,
+'المنتجات':()=>`<div class="row"><input id="n" placeholder="اسم الصنف"><input id="c" type="number" min="0" placeholder="سعر الشرا"><input id="p" type="number" min="0" placeholder="سعر البيع"><button class="y" onclick="addProduct()">+ صنف جديد</button></div>
+${table(['الصنف','سعر الشرا','سعر البيع','المخزن'],db.products.map(p=>[esc(p.name),p.cost,p.price,p.stock<=10?`<button class="y">${p.stock} · ناقص</button>`:p.stock]))}`,
+'المشتريات':()=>`<div class="row"><input id="s" placeholder="المورد"><select id="i">${options()}</select><input id="q" type="number" min="1" placeholder="الكمية بالقطعة"><input id="c" type="number" min="0" placeholder="سعر القطعة"><button class="y" onclick="buy()">حفظ</button></div>
+${table(['المورد','الصنف','الكمية','الإجمالي'],db.buys.map(b=>[esc(b.s),esc(b.name),b.q,b.q*b.c]))}`,
+'التقارير':()=>{const sold={};db.sales.forEach(s=>s.items.forEach(x=>sold[x.name]=(sold[x.name]||0)+x.q));
+const sum=db.sales.reduce((t,s)=>t+s.total,0),profit=db.sales.reduce((t,s)=>t+s.profit,0);
+return `<div class="row"><div class="card y">المبيعات<b>${sum} ج</b></div><div class="card y">ربح البيع<b>${profit} ج</b></div><div class="card y">الفواتير<b>${db.sales.length}</b></div></div>
+${table(['الأكتر مبيعًا','قطعة'],Object.entries(sold).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>[esc(n),q]))}
+${table(['قربوا يخلصوا','باقي'],db.products.filter(p=>p.stock<=10).map(p=>[esc(p.name),p.stock]))}
+<button onclick="reset()">ابدأ الديمو من الأول</button>`}
+};
+function render(){$('#nav').innerHTML=Object.keys(views).map(t=>`<button class="${t===tab?'on':''}" onclick="tab='${t}';render()">${t}</button>`).join('');$('#app').innerHTML=views[tab]()}
+function add(i,d){cart[i]=(cart[i]||0)+d;if(cart[i]<=0)delete cart[i];render()}
+function pay(){const t=total();if(!t)return;const paid=$('#paid').value===''?t:+$('#paid').value;if(paid<t)return alert('المدفوع أقل من المطلوب');
+let profit=0;const items=Object.entries(cart).map(([i,q])=>{const p=db.products[i];p.stock-=q;profit+=(p.price-p.cost)*q;return{name:p.name,q}});
+db.sales.push({total:t,profit,items});cart={};save();render();alert('اتسجلت. الباقي '+(paid-t)+' ج')}
+function addProduct(){const name=$('#n').value.trim(),cost=+$('#c').value,price=+$('#p').value;if(!name||cost<=0||price<=0)return alert('املا البيانات');db.products.push({name,cost,price,stock:0});save();render()}
+function buy(){const s=$('#s').value.trim(),p=db.products[$('#i').value],q=+$('#q').value,c=+$('#c').value;if(!s||q<=0||c<=0)return alert('املا البيانات');p.stock+=q;p.cost=c;db.buys.push({s,name:p.name,q,c});save();render()}
+function reset(){db=seed();cart={};save();render()}
+$('#wm').innerHTML='<span>سوبر ماركت عزوز</span>'.repeat(30);
+render();
+</script>
+</body>
+</html>
